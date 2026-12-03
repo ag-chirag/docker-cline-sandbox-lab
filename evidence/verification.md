@@ -47,9 +47,11 @@ The HTTP run exercised the actual listening application and a missing-route fail
 
 ## Fresh-clone replay correction
 
-After a review found that the baseline checkout lacks `prompts/health-route.txt`, I revised the README to read the prompt from pinned delivery commit `eedd7d251fde13710d803e3fe4aa49a05f4170da`. I cloned the private GitHub repository into a new disposable host directory, switched it to baseline `0352eea5c7ceaac3a5fab07a6edce67542368be8`, and confirmed the prompt file was absent from the working tree. `git show` retrieved the prompt from the pinned commit with SHA-256 `83b40a65ecea054aeb4551a9e25bd77f5358ee8c868904f86deb6958ef2d0535`.
+After a review found that the baseline checkout lacks `prompts/health-route.txt`, I revised the README to read the prompt from pinned delivery commit `901da13d2a14a457c2a26cac67d1196a8f7ab5ef`. I cloned the GitHub repository into a new disposable host directory, switched it to baseline `0352eea5c7ceaac3a5fab07a6edce67542368be8`, and confirmed the prompt file was absent from the working tree. `git show` retrieved the prompt from the pinned commit with SHA-256 `83b40a65ecea054aeb4551a9e25bd77f5358ee8c868904f86deb6958ef2d0535`.
 
 From that fresh baseline clone, `sbx create --clone` created a separate disposable Shell sandbox. The sandbox's `HEAD` and project marker matched the baseline. The documented shell substitution passed the prompt as one argument into the sandbox; Python inside the sandbox measured **1,443 bytes** and independently calculated the same SHA-256. I removed only this replay sandbox afterward, and `sbx ls` showed no sandboxes. This replay validates the prompt retrieval and host-to-sandbox handoff. It did not rerun Cline's paid model task; the original Cline-authored commit, JSON tool actions, and application end-to-end checks remain the evidence for that task.
+
+The original sandbox commit IDs and recording above are historical execution evidence. The published Cline-created code is reachable as `93aa1ac6dac8cc8cc650514d76764e5449ae6057`; use the reachable prompt commit above for replay. This repository is now public. See the separate [sbx 0.55.0 validation](sbx-0.55-validation.md) for the December 2026 checks; those do not retroactively change the original run's versions or outputs.
 
 ## Limits
 

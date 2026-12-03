@@ -6,8 +6,8 @@ Docker's **Shell** sandbox is used because Cline is not a built-in sandbox agent
 
 ## Requirements
 
-- Docker Desktop with Docker Sandboxes CLI (`sbx`), Git, and a terminal. The recorded run used macOS 15.4.1 on Apple silicon, Docker 29.2.1, `sbx` 0.46.0, and a Linux ARM64 Shell sandbox.
-- Cline CLI 3.0.74 installed inside the sandbox. Its Shell image already included Node/npm, Python 3.14.4, and uv 0.13.4.
+- The standalone Docker Sandboxes CLI (`sbx`), Git, and a terminal on an Apple-silicon Mac running macOS 14 or later. Docker Desktop and Docker Engine are **not required** on the host. Follow the [Docker installation guide](https://docs.docker.com/ai/sandboxes/install/) and sign in with your Docker account. The original end-to-end run used macOS 15.4.1 and `sbx` 0.46.0; see the [0.55.0 revalidation](evidence/sbx-0.55-validation.md) for the current setup checks and their status.
+- Cline CLI 3.0.74 installed inside the sandbox. The explicitly selected `docker/sandbox-templates:shell-docker` template supplies Node/npm, Python, and uv; do not assume the default Shell template includes npm. The template tag can change, so the validation record captures the versions observed.
 - A Cline-supported model provider you can authenticate inside the sandbox. This run used **Sign in with ChatGPT** (`openai-codex`) and `gpt-5.6-terra`. The provider can use subscription limits or incur charges; choose access you are authorized to use. No credential belongs in a command, file, recording, or Git commit.
 - Access to this repository.
 
@@ -15,7 +15,6 @@ Check the installed tools:
 
 ```sh
 sbx version
-docker version
 git --version
 ```
 
@@ -44,18 +43,18 @@ Use only synthetic markers for this boundary check; do not point the example at 
 From the repository root:
 
 ```sh
-sbx create --clone --name cline-flask-lab shell "$PWD"
+sbx create --clone --name cline-flask-lab -t docker/sandbox-templates:shell-docker shell "$PWD"
 sbx ls
 sbx exec cline-flask-lab git switch -C main 0352eea5c7ceaac3a5fab07a6edce67542368be8
-sbx exec cline-flask-lab git config user.name 'Cline Sandbox'
-sbx exec cline-flask-lab git config user.email 'cline-sandbox@localhost'
+sbx exec cline-flask-lab git config user.name 'Your Name'
+sbx exec cline-flask-lab git config user.email 'you@example.com'
 sbx exec cline-flask-lab bash -lc 'npm install -g cline@3.0.74'
 sbx exec cline-flask-lab cline --version
 sbx exec cline-flask-lab cline --help
 sbx exec cline-flask-lab bash -lc 'uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt'
 ```
 
-`--clone` gives the sandbox its own Git working copy. The explicit `git switch` inside it ensures the baseline regardless of which branch the clone initially selects. The repository-local Git identity lets Cline commit without adding your personal address or changing global Git settings. The host repository is mounted read-only as a source, and `sbx` adds a temporary Git remote for fetching work back to the host. Fetching allows review; it does not automatically merge the sandbox branch into your host branch. The `.venv` directory is ignored by Git. The Shell image's system Python lacked `ensurepip`, so the recorded run used its preinstalled `uv` rather than `python -m venv`.
+`--clone` gives the sandbox its own Git working copy. The explicit `git switch` inside it ensures the baseline regardless of which branch the clone initially selects. Replace the sample name and email with your own Git identity (for example, your GitHub noreply address). Repository-local configuration sets the author and committer without changing global Git settings. The host repository is mounted read-only as a source, and `sbx` adds a temporary Git remote for fetching work back to the host. Fetching allows review; it does not automatically merge the sandbox branch into your host branch. The `.venv` directory is ignored by Git. The Shell image's system Python lacked `ensurepip`, so the recorded run used its preinstalled `uv` rather than `python -m venv`.
 
 Authenticate a provider from inside the sandbox:
 
@@ -63,7 +62,9 @@ Authenticate a provider from inside the sandbox:
 sbx exec -it cline-flask-lab cline auth
 ```
 
-For the recorded route, choose **Sign in with ChatGPT**, finish the browser sign-in, select **GPT-5.6 Terra**, and verify Cline reports that setup is complete. Cline's CLI option for unattended tool approval is `--auto-approve true`. That controls Cline's tool prompts; Docker's sandbox boundary is a separate control. If Docker pauses a required provider connection, inspect `sbx policy approval ls` and respond only to a domain you recognize for your chosen provider. This run did not change the global network policy.
+For the recorded route, choose **Sign in with ChatGPT**, finish the browser sign-in, select **GPT-5.6 Terra**, and verify Cline reports that setup is complete. Cline CLI 3.0.74 defaults to auto-approval. The explicit `--auto-approve true` below documents that choice; it does not enable a normally disabled default. Use `--auto-approve false` for interactive tool approvals. This controls Cline's tool prompts; Docker's sandbox boundary is a separate control. If Docker pauses a required provider connection, inspect `sbx policy approval ls` and respond only to a domain you recognize for your chosen provider. This run did not change the global network policy.
+
+Cline authentication runs **inside** the sandbox. Treat that provider login as accessible to the agent and its tools; it is not a Docker-managed secret kept outside the VM. Docker's [credential management](https://docs.docker.com/ai/sandboxes/configuration/credentials/) is a separate mechanism. Clone mode also copies eligible `origin` and `upstream` remotes into the sandbox. "Do not push" in the prompt is a request, not a permission boundary: usable Git credentials and permitted network access can still allow a push. Use a disposable project and only the credentials needed for the task.
 
 ## Run and review the bounded task
 
@@ -84,7 +85,7 @@ The sentinel preserves the prompt's trailing newline when shell command substitu
 {"status":"ok"}
 ```
 
-Keep the sandbox attached in another terminal while you fetch so the temporary Git remote is available:
+Keep the sandbox running while you fetch. You can keep its shell open in another terminal:
 
 ```sh
 sbx run --name cline-flask-lab
@@ -100,6 +101,8 @@ git diff --stat demo-baseline..FETCH_HEAD
 git diff demo-baseline..FETCH_HEAD
 git switch -c reviewed-health FETCH_HEAD
 ```
+
+On `sbx` 0.55.0, the default clone-mode remote fetches through the Docker Sandboxes daemon socket, restricted to your host user; it is not the legacy unauthenticated localhost TCP Git service. See [Docker's Git workflow](https://docs.docker.com/ai/sandboxes/workflows/git/). A stopped sandbox must be started before fetching; fetching does not start it automatically.
 
 Fetching imports Git objects for inspection and leaves the host files unchanged; `git switch` explicitly checks out the reviewed result afterward. If you use another sandbox name, use the remote shown by `git remote -v`. Removing the sandbox will not undo a commit already fetched or applied on the host. In the recorded run, the reviewed Cline commit was fast-forwarded into the host repository before the sandbox was removed.
 
@@ -127,12 +130,13 @@ sbx run --name cline-flask-lab
 Stopping preserves sandbox state. Before deleting the sandbox, fetch and inspect any branch you want to keep. Deletion removes the sandbox's own state; it does not remove commits already fetched into the host repository or undo changes applied there.
 
 ```sh
+sbx stop cline-flask-lab
 sbx rm cline-flask-lab
 rm -f /private/tmp/docker-cline-sandbox-boundary/outside-marker.txt
 rmdir /private/tmp/docker-cline-sandbox-boundary
 ```
 
-`sbx rm` requires confirmation and permanently removes that sandbox. Run it only when you are finished with the sandbox copy. In the recorded run, `sbx ls` reported no sandboxes after removal, while the fetched commit and code remained in the host repository.
+`sbx` 0.55.0 requires the sandbox to be stopped before ordinary removal. `sbx rm` requires confirmation and permanently removes that sandbox. Run it only when you are finished with the sandbox copy. In the recorded run, `sbx ls` reported no sandboxes after removal, while the fetched commit and code remained in the host repository.
 
 ## Limits
 
