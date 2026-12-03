@@ -54,7 +54,7 @@ Reviewed every tracked source/configuration file in the replay and the generated
 | Persistence | Reconnecting preserved the same commit, installed tools, and passing HTTP/tests. |
 | Removal | Stopped and removed only the disposable sandbox; `sbx ls --json` returned `[]`, the temporary remote was absent, and the reviewed host branch still held the exact commit. |
 
-Scripted removal initially refused non-terminal confirmation (exit 1, no deletion); retrying the stopped sandbox with the documented `--force` option succeeded. The synthetic outside marker was then removed explicitly. Detailed CLI events, HTTP results, and lifecycle output remain local outside the repository; browser authentication data is not included in the evidence.
+Scripted removal initially refused non-terminal confirmation (exit 1, no deletion); retrying the stopped sandbox with the documented `--force` option succeeded. The synthetic outside marker was then removed explicitly. The [sanitized December execution extract](cline-0.55-execution.md) publishes the recorded Cline tool actions, independent HTTP verification program and results, and Git/sandbox lifecycle commands, outputs, and exit statuses, including both failures. Raw records remain local; authentication/browser data and model reasoning are omitted. This extract uses the existing execution evidence and does not represent another model run.
 
 ## Scope and limitations
 
